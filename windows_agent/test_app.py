@@ -170,3 +170,29 @@ def test_first_run_generates_private_pairing_token(monkeypatch, tmp_path):
     token=(tmp_path/"pairing_token.txt").read_text().strip()
     assert len(token)>=40 and cfg["token"]==token
     assert json.loads((tmp_path/"config.json").read_text())["token"]==token
+
+
+def test_assistant_executes_safe_multi_step_sequence(monkeypatch):
+    c=client_with_test_token(monkeypatch)
+    headers={"Authorization":"Bearer unit-test-token-that-is-long-enough"}
+    opened=[]
+    monkeypatch.setattr(jarvis, "launch", lambda args: opened.append(args))
+    monkeypatch.setattr(jarvis.os, "name", "nt")
+    response=c.post("/assistant",headers=headers,json={"command":"chrome kholo aur whatsapp web kholo"})
+    assert response.status_code==200
+    body=response.json()
+    assert body["ok"] is True
+    assert len(body["steps"])==2
+    assert opened[0]==["cmd","/c","start","","chrome"]
+    assert opened[1]==["cmd","/c","start","","chrome","https://web.whatsapp.com"]
+
+
+def test_assistant_rejects_unknown_step_in_sequence(monkeypatch):
+    c=client_with_test_token(monkeypatch)
+    headers={"Authorization":"Bearer unit-test-token-that-is-long-enough"}
+    opened=[]
+    monkeypatch.setattr(jarvis, "launch", lambda args: opened.append(args))
+    response=c.post("/assistant",headers=headers,json={"command":"chrome kholo aur saare files delete karo"})
+    assert response.status_code==200
+    assert response.json()["ok"] is False
+    assert opened==[]
