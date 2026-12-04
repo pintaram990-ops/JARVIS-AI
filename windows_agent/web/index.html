@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JARVIS AI</title>
+<style>
+:root{color-scheme:dark;font-family:Segoe UI,Arial}body{margin:0;background:#0b1020;color:#edf2ff;display:grid;place-items:center;min-height:100vh}
+main{width:min(720px,92vw);background:#151d33;border:1px solid #34415f;border-radius:22px;padding:28px;box-sizing:border-box}
+h1{margin:0 0 5px;font-size:30px}.muted{color:#aab7d4}.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+input{flex:1;min-width:180px;background:#0d1427;color:white;border:1px solid #425071;border-radius:10px;padding:13px}
+button{background:#5b8cff;color:white;border:0;border-radius:10px;padding:13px 18px;font-weight:700;cursor:pointer}
+button.secondary{background:#33415f}.status{white-space:pre-wrap;background:#0d1427;padding:14px;border-radius:10px;min-height:60px;margin-top:15px}
+.small{font-size:13px}.danger{color:#ffc58c}
+</style></head><body><main>
+<h1>JARVIS AI</h1><div class="muted">Windows Control Center · Local network only</div>
+<div class="row"><input id="token" type="password" placeholder="Pairing token"><input id="command" placeholder="Example: Chrome kholo"></div>
+<div class="row"><label><input id="approved" type="checkbox" style="min-width:auto"> I approve sensitive action</label></div>
+<div class="row"><button onclick="send()">Run with JARVIS AI</button><button class="secondary" onclick="health()">Connection test</button><button class="secondary" onclick="aiStatus()">AI status</button><button class="secondary" onclick="listApps()">Installed apps</button></div>
+<div id="status" class="status">Ready. Token ko private rakhein. Only trusted Wi-Fi use karein.</div>
+<p class="small danger">Sensitive actions require explicit approval. This dashboard is not encrypted (HTTP); never expose it to the public internet.</p>
+<script>
+async function health(){try{let r=await fetch('/health');document.querySelector('#status').textContent=await r.text()}catch(e){document.querySelector('#status').textContent='Connection failed: '+e}}
+async function aiStatus(){let token=document.querySelector('#token').value;try{let r=await fetch('/ai/status',{headers:{'Authorization':'Bearer '+token}});document.querySelector('#status').textContent=await r.text()}catch(e){document.querySelector('#status').textContent='AI status error: '+e}}
+async function send(){let token=document.querySelector('#token').value,command=document.querySelector('#command').value,approved=document.querySelector('#approved').checked;
+try{let r=await fetch('/assistant',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({command,approved})});document.querySelector('#status').textContent=await r.text();document.querySelector('#approved').checked=false}catch(e){document.querySelector('#status').textContent='Error: '+e}}
+async function listApps(){let token=document.querySelector('#token').value;try{let r=await fetch('/apps',{headers:{'Authorization':'Bearer '+token}});document.querySelector('#status').textContent=await r.text()}catch(e){document.querySelector('#status').textContent='App list error: '+e}}
+</script></main></body></html>

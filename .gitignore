@@ -1,0 +1,19 @@
+# Secrets and local config
+windows_agent/config.json
+windows_agent/.env
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+
+# Build outputs
+windows_agent/build/
+windows_agent/dist/
+windows_agent/installer_output/
+android_app/.gradle/
+android_app/**/build/
+*.jks
+*.keystore

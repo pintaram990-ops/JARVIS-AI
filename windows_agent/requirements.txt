@@ -1,0 +1,9 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pyautogui==0.9.54
+psutil==6.1.1
+pyinstaller==6.11.1
+pytest==8.3.4
+httpx==0.28.1
+pycaw==20240210
+comtypes==1.4.10
