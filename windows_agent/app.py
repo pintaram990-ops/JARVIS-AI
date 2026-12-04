@@ -253,6 +253,51 @@ def ai_status(authorization: Optional[str]=Header(default=None)):
             "online_ai":"configured (key checked at runtime)" if online.get("enabled",False) else "disabled",
             "online_key_env":online.get("api_key_env","OPENAI_API_KEY")}
 
+def _plan_safe_steps(text: str):
+    """Plan only explicit, allowlisted app-opening steps; never infer risky actions."""
+    parts = [p.strip(" ,.") for p in re.split(r"\s+(?:aur|and|then|phir)\s+", text.strip(), flags=re.I) if p.strip(" ,.")]
+    if len(parts) < 2:
+        return None
+    planned = []
+    for part in parts:
+        low = part.lower()
+        if "whatsapp" in low and "web" in low:
+            planned.append("whatsapp_web")
+        elif low in ALIASES and ALIASES[low] in {"open_chrome", "open_notepad", "open_calculator", "open_explorer", "open_taskmgr", "open_edge", "open_excel", "open_word", "open_whatsapp", "open_downloads", "open_settings"}:
+            planned.append(ALIASES[low])
+        elif "chrome" in low and any(v in low for v in ("kholo", "open", "start")):
+            planned.append("open_chrome")
+        elif "whatsapp" in low and any(v in low for v in ("kholo", "open", "start")):
+            planned.append("open_whatsapp")
+        elif "notepad" in low and any(v in low for v in ("kholo", "open", "start")):
+            planned.append("open_notepad")
+        elif "excel" in low and any(v in low for v in ("kholo", "open", "start")):
+            planned.append("open_excel")
+        elif "word" in low and any(v in low for v in ("kholo", "open", "start")):
+            planned.append("open_word")
+        else:
+            return None
+    return planned if len(planned) == len(parts) else None
+
+
+def _run_safe_step(step: str, authorization: Optional[str]):
+    if step == "whatsapp_web":
+        if os.name == "nt":
+            launch(["cmd", "/c", "start", "", "chrome", "https://web.whatsapp.com"])
+        else:
+            webbrowser.open("https://web.whatsapp.com")
+        return {"ok": True, "message": "WhatsApp Web opened in browser"}
+    mapping = {
+        "open_chrome": "chrome kholo", "open_notepad": "notepad kholo",
+        "open_calculator": "calculator kholo", "open_explorer": "file explorer kholo",
+        "open_taskmgr": "task manager kholo", "open_edge": "edge kholo",
+        "open_excel": "excel kholo", "open_word": "word kholo",
+        "open_whatsapp": "whatsapp kholo", "open_downloads": "downloads kholo",
+        "open_settings": "settings kholo"
+    }
+    return command(Request(command=mapping[step], approved=False), authorization)
+
+
 @app.post("/assistant")
 def assistant(req: Request, authorization: Optional[str]=Header(default=None)):
     """Natural-language intent parser backed by optional local/online LLMs.
@@ -262,6 +307,16 @@ def assistant(req: Request, authorization: Optional[str]=Header(default=None)):
     q=req.command.strip()
     low=q.lower()
     ai_source="rules"
+    # Execute a fully understood sequence only after every step is validated.
+    planned = _plan_safe_steps(q)
+    if planned:
+        results = []
+        for step in planned:
+            result = _run_safe_step(step, authorization)
+            results.append({"step": step, **result})
+            if not result.get("ok"):
+                return {"ok": False, "message": "Sequence stopped because a step failed.", "steps": results, "ai_source": "sequence"}
+        return {"ok": True, "message": "All requested steps completed.", "steps": results, "ai_source": "sequence"}
     # Deterministic routing first for common Hinglish commands.
     if low in ALIASES:
         target=low
